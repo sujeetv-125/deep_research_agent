@@ -29,7 +29,7 @@ python-dotenv>=1.0.1        # load MISTRAL_API_KEY / TAVILY_API_KEY from .env
 # pydantic MUST be >=2.12 on Python 3.14 — earlier pydantic-core versions have
 # no prebuilt cp314 wheel and will try to compile from source via maturin/Rust,
 # which fails because PyO3 0.22 (used by pydantic-core<2.11ish) doesn't support 3.14.
-pydantic>=2.12.0
+pydantic>=2.14.4
 
 # =========================================================
 # Setup with uv:
