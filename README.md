@@ -1,173 +1,145 @@
-# 🔎 Deep Research Agent — Multi-Agent Research Pipeline
+# Deep Research Agent
 
-An automated research assistant built with **LangChain**, **Mistral AI**, and **Tavily**.
-Give it a topic, and a team of four cooperating AI components will search the
-web, read the best source in depth, write a structured report, and critique
-its own output — all wrapped in a simple **Streamlit** UI.
+A Streamlit-based research assistant that turns a topic into a structured report through a four-stage LangChain pipeline. It uses Mistral for language-model tasks and Tavily for web search.
 
----
+## What it does
 
-## 1. How it works
+1. **Search agent** — searches the web for sources related to the topic using Tavily.
+2. **Reader agent** — selects a URL from the search results and retrieves page text.
+3. **Writer chain** — drafts a report with an introduction, body, conclusion, and references.
+4. **Critic chain** — reviews the draft and returns a score, strengths, weaknesses, and a verdict.
 
-The system is a **4-stage pipeline**, where each stage is either an *agent*
-(an LLM that can autonomously decide to call a tool) or a *chain* (a fixed
-prompt → LLM → output flow).
+The Streamlit interface displays the intermediate results, final report, and critique. It also provides a Markdown download and session-only run history.
 
-```
-   topic
-     │
-     ▼
-┌─────────────────┐   uses tool: web_search (Tavily)
-│  1. Search Agent │──────────────────────────────────► list of sources
-└─────────────────┘
-     │
-     ▼
-┌─────────────────┐   uses tool: scrape_url
-│  2. Reader Agent │──────────────────────────────────► full page content
-└─────────────────┘
-     │
-     ▼
-┌─────────────────┐
-│  3. Writer Chain │──────────────────────────────────► draft report
-└─────────────────┘   (Intro / Body / Conclusion / References)
-     │
-     ▼
-┌─────────────────┐
-│  4. Critic Chain │──────────────────────────────────► score + feedback
-└─────────────────┘   (Strengths / Weaknesses / Verdict)
+## Architecture
+
+```text
+Research topic
+     |
+     v
+Search agent (Tavily)
+     |
+     v
+Reader agent (scrape selected URL)
+     |
+     v
+Writer chain (Mistral)
+     |
+     v
+Critic chain (Mistral)
+     |
+     v
+Report + critique
 ```
 
-### Stage 1 — Search Agent
-Built with `create_agent()` and equipped with a `web_search` tool. Given the
-topic, it autonomously decides what to search for and returns a summary of
-recent, reliable sources (including URLs).
+The search and reader stages are tool-using agents. The writer and critic are prompt-and-model chains. All four stages use the configured Mistral chat model.
 
-### Stage 2 — Reader Agent
-Built the same way, but equipped with a `scrape_url` tool instead. It reads
-the Search Agent's output, picks the single most relevant URL, and scrapes
-that page for deeper detail than a search snippet could provide.
+## Tech stack
 
-### Stage 3 — Writer Chain
-A plain prompt → LLM → string chain (no tools, no autonomy). It receives the
-topic plus the combined research from stages 1 and 2, and writes a report
-with four fixed sections: **Introduction, Body, Conclusion, References**.
+- Python
+- Streamlit
+- LangChain and LangGraph
+- Mistral via `langchain-mistralai`
+- Tavily search
+- Requests and BeautifulSoup for page retrieval
+- python-dotenv for local environment configuration
 
-### Stage 4 — Critic Chain
-Another prompt → LLM → string chain. It reviews the Writer's report and
-returns a structured critique: a **score out of 10**, **strengths**,
-**weaknesses**, and a **one-line verdict**. This acts as an automatic
-quality check / self-review loop.
+## Project structure
 
-All four stages share the same underlying model
-(`ChatMistralAI`, `mistral-small-2506`, temperature `0.7`).
-
----
-
-## 2. Project structure
-
-```
+```text
 .
-├── agents.py        # Defines the 4 pipeline components (search/reader agents, writer/critic chains)
-├── pipeline.py       # CLI entry point — runs the pipeline start-to-finish and prints to console
-├── app.py            # NEW — Streamlit UI wrapping the pipeline with live step-by-step feedback
-├── tools.py           # Your existing file — must define `web_search` and `scrape_url` (Tavily-backed)
-├── .env               # API keys (not committed to version control)
-└── README.md          # This file
+├── agents.py        # Search/reader agents and writer/critic chains
+├── tools.py         # Tavily search and URL scraping tools
+├── app.py           # Streamlit interface
+├── pipeline.py      # Command-line entry point
+├── requirements.txt
+└── README.md
 ```
 
-> `tools.py` isn't included in this delivery — it's assumed to already exist
-> in your project (as referenced by `agents.py`) and to define `web_search`
-> and `scrape_url`, most likely using the **Tavily API**.
+## Setup
 
----
+Python 3.14 and `uv` are the versions/tools documented in the project requirements. Other compatible Python versions may work, but are not verified here.
 
-## 3. Setup
-
-### 3.1 Install dependencies
+### 1. Clone the repository
 
 ```bash
-pip install streamlit langchain langchain-mistralai langchain-core python-dotenv tavily-python
+git clone https://github.com/sujeetv-125/deep_research_agent.git
+cd deep_research_agent
 ```
 
-(Add/remove packages depending on exactly how your `tools.py` implements
-`web_search` / `scrape_url`.)
+### 2. Create an environment and install dependencies
 
-### 3.2 Configure API keys
+With `uv`:
+
+```bash
+uv venv --python 3.14
+source .venv/bin/activate
+uv pip install -r requirements.txt
+```
+
+Or with pip:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 3. Configure API keys
 
 Create a `.env` file in the project root:
 
 ```env
-MISTRAL_API_KEY=your_mistral_api_key_here
-TAVILY_API_KEY=your_tavily_api_key_here
+MISTRAL_API_KEY=your_mistral_api_key
+TAVILY_API_KEY=your_tavily_api_key
 ```
 
-`agents.py` already calls `load_dotenv()`, so these will be picked up
-automatically.
+Keep this file private and do not commit real credentials.
 
----
-
-## 4. Running the project
-
-### Option A — Streamlit UI (recommended)
+### 4. Run the app
 
 ```bash
 streamlit run app.py
 ```
 
-This opens a browser tab where you can:
-- Type in a research topic and click **Run Research**
-- Watch each of the 4 pipeline stages complete in real time (with expandable
-  status panels showing intermediate output)
-- View the final results in tabs: **Final Report**, **Critic Feedback**,
-  **Raw Search Result**, and **Scraped Content**
-- Download the finished report as a Markdown file
-- Revisit past runs from the sidebar **History** panel (kept for the current
-  browser session)
-
-### Option B — Command line
+To run the command-line version instead:
 
 ```bash
 python pipeline.py
 ```
 
-This prompts you for a topic in the terminal and prints each stage's output
-as it runs (search result → scraped content → report → feedback).
+## Using the Streamlit app
 
----
+1. Enter a research topic.
+2. Select **Run Research**.
+3. Follow the four pipeline stages as they execute.
+4. Review the report and critic feedback in the results tabs.
+5. Download the report as a Markdown file if needed.
 
-## 5. Output
+Run history is stored in Streamlit session state; it is not persisted to a database or across sessions.
 
-Each run produces a `state` dictionary with four keys:
+## Configuration
 
-| Key               | Description                                          |
-|-------------------|-------------------------------------------------------|
-| `search_result`   | Raw output from the Search Agent                      |
-| `scraped_content` | Full scraped text of the chosen source                |
-| `report`          | Final structured report (Intro/Body/Conclusion/Refs)  |
-| `feedback`        | Critic's score, strengths, weaknesses, and verdict     |
+The Mistral model and temperature are currently configured in `agents.py`:
 
----
+- Model: `mistral-small-2506`
+- Temperature: `0.7`
 
-## 6. Customization ideas
+Change these values in the source if you want to experiment with a different supported model or generation setting.
 
-- **Swap the model**: change `model="mistral-small-2506"` in `agents.py` to
-  a larger Mistral model for higher-quality output (at higher cost/latency).
-- **Multi-source reading**: extend the Reader Agent to scrape 2–3 URLs
-  instead of just one, for broader coverage.
-- **Feedback loop**: feed the Critic's feedback back into the Writer Chain
-  to auto-revise the report until it hits a target score.
-- **Export formats**: add PDF/Word export alongside the Markdown download
-  already in the Streamlit app.
+## Current limitations
 
----
+- The reader agent selects and scrapes one URL rather than synthesizing multiple full-text sources.
+- The scraper returns at most 3,000 characters of extracted page text.
+- Some websites may block automated requests or return content that is difficult to parse.
+- The application does not persist research runs to a database.
+- Generated reports and critic scores are model outputs, not guarantees of factual accuracy. Check important claims against the linked source material.
+- The scraper currently makes a direct HTTP request to the URL supplied to the tool. If deploying this application for other users, add URL validation and network restrictions to prevent requests to private or internal addresses.
 
-## 7. Notes & limitations
+## Possible next improvements
 
-- The pipeline calls the Mistral API 4+ times per run (2 agent calls, each
-  of which may itself call a tool + reasoning step, plus 2 chain calls), so
-  expect each research run to take anywhere from ~20–90 seconds depending on
-  topic complexity and API latency.
-- Search/scrape quality depends entirely on Tavily's results — very niche or
-  very recent topics may return sparse information.
-- No persistent storage: history in the Streamlit app only lasts for the
-  current browser session (nothing is saved to disk or a database).
+- Read and compare several sources per research run.
+- Preserve source metadata and cite references in a consistent format.
+- Add retries, request status checks, and clearer error handling for failed page retrieval.
+- Add evaluation tests for source relevance and report faithfulness.
+- Persist run history for users who need it across sessions.
