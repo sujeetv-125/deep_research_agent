@@ -108,7 +108,7 @@ To run the command-line version instead:
 python pipeline.py
 ```
 
-## Using the Streamlit app
+## Tests\n\nInstall the test dependencies and run the URL safety tests:\n\n```bash\npip install -r requirements-dev.txt\nTAVILY_API_KEY=ci-placeholder-key pytest -q\n```\n\nGitHub Actions runs compilation and these tests on pushes and pull requests.\n\n## Using the Streamlit app
 
 1. Enter a research topic.
 2. Select **Run Research**.
@@ -134,12 +134,12 @@ Change these values in the source if you want to experiment with a different sup
 - Some websites may block automated requests or return content that is difficult to parse.
 - The application does not persist research runs to a database.
 - Generated reports and critic scores are model outputs, not guarantees of factual accuracy. Check important claims against the linked source material.
-- The scraper currently makes a direct HTTP request to the URL supplied to the tool. If deploying this application for other users, add URL validation and network restrictions to prevent requests to private or internal addresses.
+- The scraper accepts only HTTP and HTTPS URLs on standard ports, rejects private/reserved DNS results, disables ambient HTTP proxy settings, verifies the connected peer IP against the validated DNS results, and does not follow redirects. These controls reduce SSRF and DNS-rebinding risk, but should still be combined with outbound network restrictions when deployed for untrusted users.
 
 ## Possible next improvements
 
 - Read and compare several sources per research run.
 - Preserve source metadata and cite references in a consistent format.
-- Add retries, request status checks, and clearer error handling for failed page retrieval.
+- Add retries and clearer error handling for failed page retrieval.\n- Add integration tests for the full HTTP fetch path and the connected-peer validation.
 - Add evaluation tests for source relevance and report faithfulness.
 - Persist run history for users who need it across sessions.
