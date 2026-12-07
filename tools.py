@@ -20,7 +20,7 @@ MAX_TEXT_CHARS = 3000
 ALLOWED_PORTS = {80, 443}
 
 
-def _validate_public_http_url(raw_url: str) -> str:
+def _validate_public_http_url(raw_url: str) -> tuple[str, set]:
     """Reject non-web, credential-bearing, local, and private-network URLs."""
     if not isinstance(raw_url, str) or len(raw_url) > 2048:
         raise ValueError("Invalid URL.")
@@ -43,8 +43,11 @@ def _validate_public_http_url(raw_url: str) -> str:
         try:
             addresses = {
                 ipaddress.ip_address(item[4][0])
-                for item in socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80),
-                                               type=socket.SOCK_STREAM)
+                for item in socket.getaddrinfo(
+                    hostname,
+                    parsed.port or (443 if parsed.scheme == "https" else 80),
+                    type=socket.SOCK_STREAM,
+                )
             }
         except socket.gaierror as exc:
             raise ValueError("The URL hostname could not be resolved.") from exc
@@ -52,7 +55,7 @@ def _validate_public_http_url(raw_url: str) -> str:
     if not addresses or any(not address.is_global for address in addresses):
         raise ValueError("URLs resolving to private or reserved network addresses are not allowed.")
 
-    return parsed.geturl()
+    return parsed.geturl(), addresses
 
 
 @tool
@@ -74,35 +77,50 @@ def web_search(query: str) -> str:
 
 @tool
 def scrape_url(url: str) -> str:
-    """Fetch a public HTTP(S) page. Local/private network URLs and redirects are blocked."""
+    """Fetch a public HTTP(S) page. Private networks, redirects, and DNS rebinding are blocked."""
     try:
-        safe_url = _validate_public_http_url(url)
-        with requests.get(
-            safe_url,
-            timeout=(3, 8),
-            headers={"User-Agent": "DeepResearchAgent/1.0 (+public web research)"},
-            allow_redirects=False,
-            stream=True,
-        ) as response:
-            if response.is_redirect:
-                return "Redirects are not followed. Use the destination URL from a fresh search result."
-            response.raise_for_status()
+        safe_url, validated_addresses = _validate_public_http_url(url)
 
-            content_type = response.headers.get("Content-Type", "").lower()
-            if not any(kind in content_type for kind in ("text/html", "text/plain", "application/xhtml+xml")):
-                return "The URL did not return an HTML or plain-text page."
+        # Ignore proxy environment variables so an ambient proxy cannot bypass
+        # destination validation.
+        with requests.Session() as session:
+            session.trust_env = False
+            with session.get(
+                safe_url,
+                timeout=(3, 8),
+                headers={"User-Agent": "DeepResearchAgent/1.0 (+public web research)"},
+                allow_redirects=False,
+                stream=True,
+            ) as response:
+                connection = getattr(response.raw, "_connection", None)
+                peer_socket = getattr(connection, "sock", None)
+                if peer_socket is None:
+                    raise ValueError("The remote address could not be verified.")
 
-            chunks = []
-            total = 0
-            for chunk in response.iter_content(chunk_size=16 * 1024):
-                if not chunk:
-                    continue
-                total += len(chunk)
-                if total > MAX_RESPONSE_BYTES:
-                    return "The page is too large to process (2 MB limit)."
-                chunks.append(chunk)
+                peer_ip = ipaddress.ip_address(peer_socket.getpeername()[0])
+                if not peer_ip.is_global or peer_ip not in validated_addresses:
+                    raise ValueError("The connected address did not match the validated public DNS result.")
 
-        html = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
+                if response.is_redirect:
+                    return "Redirects are not followed. Use the destination URL from a fresh search result."
+                response.raise_for_status()
+
+                content_type = response.headers.get("Content-Type", "").lower()
+                if not any(kind in content_type for kind in ("text/html", "text/plain", "application/xhtml+xml")):
+                    return "The URL did not return an HTML or plain-text page."
+
+                chunks = []
+                total = 0
+                for chunk in response.iter_content(chunk_size=16 * 1024):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > MAX_RESPONSE_BYTES:
+                        return "The page is too large to process (2 MB limit)."
+                    chunks.append(chunk)
+                encoding = response.encoding or "utf-8"
+
+        html = b"".join(chunks).decode(encoding, errors="replace")
         soup = BeautifulSoup(html, "html.parser")
         for element in soup(["script", "style", "nav", "meta", "link", "footer", "noscript"]):
             element.decompose()
