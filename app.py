@@ -81,6 +81,7 @@ with col1:
     topic = st.text_input(
         "Research topic",
         placeholder="e.g. The impact of quantum computing on cryptography",
+        max_chars=300,
         label_visibility="collapsed",
     )
 with col2:
@@ -152,8 +153,8 @@ if run_clicked:
                 "state": result_state,
             })
             st.success("Research pipeline finished! Scroll down for the results. 🎉")
-        except Exception as e:
-            st.error(f"Pipeline failed: {e}")
+        except Exception:
+            st.error("The research pipeline failed. Check the server logs for details; internal errors are not shown in the browser.")
 
 # ----------------------------------------------------------------------
 # Results display
