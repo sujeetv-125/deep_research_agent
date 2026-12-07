@@ -11,7 +11,7 @@ langchain-core>=1.4.9
 langgraph>=0.3.34          # needed for create_react_agent (langgraph.prebuilt)
 
 # ---- Mistral LLM integration ----
-langchain-mistralai>=0.2.7
+langchain-mistralai>=1.2.0
 mistralai>=2.6.0           # underlying official Mistral SDK
 
 # ---- Tavily search tool ----
