@@ -16,7 +16,7 @@ mistralai>=2.6.0           # underlying official Mistral SDK
 
 # ---- Tavily search tool ----
 langchain-tavily>=0.2.0    # official maintained LangChain<->Tavily integration
-tavily-python>=0.5.0       # raw SDK, in case you call it directly
+tavily-python>=0.8.5       # raw SDK, in case you call it directly
 
 # ---- BeautifulSoup scraping tool ----
 beautifulsoup4>=4.12.3
