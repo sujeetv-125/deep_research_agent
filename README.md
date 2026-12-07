@@ -108,7 +108,18 @@ To run the command-line version instead:
 python pipeline.py
 ```
 
-## Tests\n\nInstall the test dependencies and run the URL safety tests:\n\n```bash\npip install -r requirements-dev.txt\nTAVILY_API_KEY=ci-placeholder-key pytest -q\n```\n\nGitHub Actions runs compilation and these tests on pushes and pull requests.\n\n## Using the Streamlit app
+## Tests
+
+Install the test dependencies and run the URL-safety tests:
+
+```bash
+pip install -r requirements-dev.txt
+TAVILY_API_KEY=ci-placeholder-key pytest -q
+```
+
+GitHub Actions runs Python compilation and these tests on pushes and pull requests. The tests cover URL validation rules; they do not replace end-to-end testing against live websites.
+
+## Using the Streamlit app
 
 1. Enter a research topic.
 2. Select **Run Research**.
@@ -140,6 +151,7 @@ Change these values in the source if you want to experiment with a different sup
 
 - Read and compare several sources per research run.
 - Preserve source metadata and cite references in a consistent format.
-- Add retries and clearer error handling for failed page retrieval.\n- Add integration tests for the full HTTP fetch path and the connected-peer validation.
+- Add retries and clearer error handling for failed page retrieval.
+- Add integration tests for the complete HTTP fetch path and connected-peer validation.
 - Add evaluation tests for source relevance and report faithfulness.
 - Persist run history for users who need it across sessions.
