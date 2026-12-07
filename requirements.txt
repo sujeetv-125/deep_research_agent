@@ -20,7 +20,7 @@ tavily-python>=0.5.0       # raw SDK, in case you call it directly
 
 # ---- BeautifulSoup scraping tool ----
 beautifulsoup4>=4.12.3
-requests>=2.32.3
+requests>=2.34.2
 lxml>=5.3.0                 # fast parser backend for bs4
 
 # ---- Supporting utilities ----
