@@ -1,7 +1,9 @@
 from agents import build_search_agent, writer_chain , critic_chain, build_reader_agent
 
-def run_research_pipeline(topic : str ) -> dict:
-    
+def run_research_pipeline(topic: str) -> dict:
+    if not isinstance(topic, str) or not topic.strip() or len(topic) > 300:
+        raise ValueError("Topic must contain between 1 and 300 characters.")
+
     state = {}
 
     #search agent working
@@ -43,10 +45,10 @@ def run_research_pipeline(topic : str ) -> dict:
     print("\n"+" ="*50)
     print("step3 - writer chain is working...")
     print("="*50)
-    research_combined ={
+    research_combined = (
         f"search result : \n {state['search_result']} \n\n"
         f"detailed scraped content : \n {state['scraped_content']}"
-    }
+    )
 
     state['report'] = writer_chain.invoke({
         "topic" : topic,
